@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="RJIT Sentinel admin console — triage complaints, track SLAs, review feedback, and export reports.">
+    <meta name="theme-color" content="#0f172a">
+    <title>Admin Console · RJIT Sentinel</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="admin.css">
+    <script>
+        try {
+            const saved = localStorage.getItem("rjit.sentinel.theme");
+            const preferred = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            document.documentElement.dataset.theme = saved || preferred;
+        } catch (_) { /* theme falls back to light */ }
+    </script>
+</head>
+
+<body class="admin-body">
+    <!-- ================= LOGIN ================= -->
+    <section class="auth-view" id="authView">
+        <button class="icon-btn auth-theme" type="button" data-theme-toggle aria-label="Switch theme"></button>
+
+        <div class="auth-aside">
+            <a class="brand brand-light" href="/" aria-label="Back to RJIT Sentinel">
+                <span class="brand-mark" data-icon="shield" data-icon-size="22"></span>
+                <span class="brand-text">
+                    <strong>RJIT <span>Sentinel</span></strong>
+                    <small>Admin console</small>
+                </span>
+            </a>
+
+            <div class="auth-copy">
+                <span class="kicker">Response operations</span>
+                <h1>Run a responsive campus, not a backlog.</h1>
+                <p>
+                    Triage every report, assign accountability, watch SLAs, and close the
+                    loop with student feedback — from one calm dashboard.
+                </p>
+                <ul class="auth-points">
+                    <li><span data-icon="check-circle" data-icon-size="17"></span> Filter by status, category, priority, and free text.</li>
+                    <li><span data-icon="check-circle" data-icon-size="17"></span> Update a complaint with a note and a full audit trail.</li>
+                    <li><span data-icon="check-circle" data-icon-size="17"></span> See overdue cases, resolution time, and SLA compliance.</li>
+                    <li><span data-icon="check-circle" data-icon-size="17"></span> Export a filtered CSV for meetings and reports.</li>
+                </ul>
+            </div>
+
+            <div class="auth-footer">
+                <span>RJIT Sentinel</span>
+                <span>v1 API · SQLite · Flask</span>
+            </div>
+        </div>
+
+        <div class="auth-main">
+            <form class="card auth-card" id="loginForm" novalidate>
+                <div class="auth-card-icon" data-icon="lock" data-icon-size="22"></div>
+                <h2>Sign in to the console</h2>
+                <p class="auth-sub">Use the admin token configured in your backend environment.</p>
+
+                <label class="field" for="adminToken">
+                    <span class="label">Admin token</span>
+                    <span class="input-wrap token-input">
+                        <span data-icon="lock" data-icon-size="16"></span>
+                        <input id="adminToken" type="password" placeholder="Enter admin token" autocomplete="current-password" required>
+                        <button class="token-toggle" id="toggleToken" type="button" aria-label="Show token">
+                            <span data-icon="eye" data-icon-size="17"></span>
+                        </button>
+                    </span>
+                </label>
+
+                <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Open dashboard</button>
+                <div class="form-alert" id="loginError" role="alert" hidden></div>
+
+                <p class="auth-hint">
+                    Local admin token: <code>admin@123</code>. Change
+                    <code>ADMIN_TOKEN</code> in <code>.env</code> before deploying.
+                </p>
+                <button class="text-link auth-demo" id="fillDemoToken" type="button">Fill demo token</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- ================= APP ================= -->
+    <div class="app-view" id="appView" hidden>
+        <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <a class="brand" href="/" aria-label="RJIT Sentinel home">
+                    <span class="brand-mark" data-icon="shield" data-icon-size="20"></span>
+                    <span class="brand-text">
+                        <strong>RJIT <span>Sentinel</span></strong>
+                        <small>Admin console</small>
+                    </span>
+                </a>
+            </div>
+
+            <nav class="side-nav" aria-label="Admin sections">
+                <span class="side-label">Workspace</span>
+                <button class="side-link active" type="button" data-view="overview">
+                    <span data-icon="layout" data-icon-size="18"></span>
+                    <span>Overview</span>
+                </button>
+                <button class="side-link" type="button" data-view="complaints">
+                    <span data-icon="inbox" data-icon-size="18"></span>
+                    <span>Complaints</span>
+                    <span class="side-count" id="navOpenCount">0</span>
+                </button>
+                <button class="side-link" type="button" data-view="feedback">
+                    <span data-icon="message" data-icon-size="18"></span>
+                    <span>Feedback</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="api-status">
+                    <span class="status-dot success" aria-hidden="true"></span>
+                    <div>
+                        <strong>API connected</strong>
+                        <small id="lastSync">Not synced yet</small>
+                    </div>
+                </div>
+                <div class="sidebar-actions">
+                    <a class="side-link" href="/" target="_blank" rel="noopener">
+                        <span data-icon="external-link" data-icon-size="17"></span>
+                        <span>Student site</span>
+                    </a>
+                    <button class="side-link" id="logoutBtn" type="button">
+                        <span data-icon="logout" data-icon-size="17"></span>
+                        <span>Sign out</span>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <div class="main-shell">
+            <header class="topbar">
+                <button class="icon-btn sidebar-toggle" id="sidebarToggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+                    <span data-icon="menu" data-icon-size="19"></span>
+                </button>
+
+                <div class="topbar-title">
+                    <span class="crumb">Admin console</span>
+                    <h1 id="viewTitle">Overview</h1>
+                </div>
+
+                <div class="topbar-actions">
+                    <form class="search-box" id="globalSearchForm" role="search">
+                        <span data-icon="search" data-icon-size="17"></span>
+                        <input id="globalSearch" type="search" placeholder="Search ID, name, or complaint…" aria-label="Search complaints">
+                    </form>
+                    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme"></button>
+                    <button class="btn btn-soft btn-sm hide-md" id="exportBtn" type="button">
+                        <span data-icon="download" data-icon-size="15"></span>
+                        Export CSV
+                    </button>
+                    <button class="icon-btn" id="refreshBtn" type="button" aria-label="Refresh dashboard" title="Refresh dashboard">
+                        <span data-icon="refresh" data-icon-size="17"></span>
+                    </button>
+                    <div class="admin-avatar" title="Administrator">AD</div>
+                </div>
+            </header>
+
+            <main class="workspace">
+                <!-- ===== Overview ===== -->
+                <section class="view" id="view-overview">
+                    <div class="view-head">
+                        <div>
+                            <span class="kicker">Campus pulse</span>
+                            <h2>Good to see you. Here's what needs attention.</h2>
+                        </div>
+                        <span class="view-stamp" id="overviewStamp">Live snapshot</span>
+                    </div>
+
+                    <div class="kpi-grid">
+                        <article class="panel kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-icon" data-icon="inbox" data-icon-size="18"></span>
+                                <span class="kpi-label">Total reports</span>
+                            </div>
+                            <strong id="kpiTotal">—</strong>
+                            <span class="kpi-sub" id="kpiTotalSub">All time</span>
+                        </article>
+                        <article class="panel kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-icon tone-warning" data-icon="alert-circle" data-icon-size="18"></span>
+                                <span class="kpi-label">Open cases</span>
+                            </div>
+                            <strong id="kpiOpen">—</strong>
+                            <span class="kpi-sub" id="kpiOpenSub">Waiting for action</span>
+                        </article>
+                        <article class="panel kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-icon tone-success" data-icon="check-circle" data-icon-size="18"></span>
+                                <span class="kpi-label">Resolved</span>
+                            </div>
+                            <strong id="kpiResolved">—</strong>
+                            <span class="kpi-sub" id="kpiResolvedSub">0% resolution rate</span>
+                        </article>
+                        <article class="panel kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-icon tone-info" data-icon="clock" data-icon-size="18"></span>
+                                <span class="kpi-label">Avg. resolution</span>
+                            </div>
+                            <strong id="kpiAvg">—</strong>
+                            <span class="kpi-sub" id="kpiAvgSub">SLA compliance —</span>
+                        </article>
+                        <article class="panel kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-icon tone-brand" data-icon="star" data-icon-size="18"></span>
+                                <span class="kpi-label">Satisfaction</span>
+                            </div>
+                            <strong id="kpiCsat">—</strong>
+                            <span class="kpi-sub" id="kpiCsatSub">0 ratings</span>
+                        </article>
+                    </div>
+
+                    <div class="overview-grid">
+                        <article class="panel chart-panel">
+                            <div class="panel-head">
+                                <div>
+                                    <h2>Report volume</h2>
+                                    <p>Last 14 days</p>
+                                </div>
+                                <span class="badge tone-brand plain" id="trendTotal">0 reports</span>
+                            </div>
+                            <div class="trend-chart" id="trendChart" role="img" aria-label="Complaint volume over the last 14 days"></div>
+                        </article>
+
+                        <article class="panel donut-panel">
+                            <div class="panel-head">
+                                <div>
+                                    <h2>Status split</h2>
+                                    <p>All complaints</p>
+                                </div>
+                            </div>
+                            <div class="donut-wrap">
+                                <div class="donut" id="statusDonut">
+                                    <div class="donut-center">
+                                        <strong id="donutTotal">0</strong>
+                                        <span>Total</span>
+                                    </div>
+                                </div>
+                                <div class="donut-legend" id="statusLegend"></div>
+                            </div>
+                        </article>
+                    </div>
+
+                    <div class="overview-grid lower">
+                        <article class="panel">
+                            <div class="panel-head">
+                                <div>
+                                    <h2>Category breakdown</h2>
+                                    <p>Volume and open backlog</p>
+                                </div>
+                            </div>
+                            <div class="category-bars" id="categoryBars"></div>
+                        </article>
+
+                        <article class="panel">
+                            <div class="panel-head">
+                                <div>
+                                    <h2>Recent activity</h2>
+                                    <p>Latest reports</p>
+                                </div>
+                                <button class="text-link" type="button" data-goto="complaints">View all →</button>
+                            </div>
+                            <div class="recent-list" id="recentList"></div>
+                        </article>
+                    </div>
+                </section>
+
+                <!-- ===== Complaints ===== -->
+                <section class="view" id="view-complaints" hidden>
+                    <div class="toolbar panel">
+                        <div class="filter-group">
+                            <div class="status-chips" id="statusChips" role="group" aria-label="Filter by status">
+                                <button class="chip active" type="button" data-status="">All</button>
+                                <button class="chip" type="button" data-status="open">Open</button>
+                                <button class="chip" type="button" data-status="Pending">Pending</button>
+                                <button class="chip" type="button" data-status="In Progress">In Progress</button>
+                                <button class="chip" type="button" data-status="Resolved">Resolved</button>
+                                <button class="chip" type="button" data-status="Rejected">Rejected</button>
+                            </div>
+                            <div class="filter-selects">
+                                <select id="categoryFilter" aria-label="Filter by category">
+                                    <option value="">All categories</option>
+                                </select>
+                                <select id="priorityFilter" aria-label="Filter by priority">
+                                    <option value="">All priorities</option>
+                                    <option value="High">High</option>
+                                    <option value="Medium">Medium</option>
+                                    <option value="Low">Low</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="toolbar-right">
+                            <span class="result-count" id="resultCount">0 results</span>
+                            <button class="btn btn-ghost btn-sm" id="clearFilters" type="button">Clear filters</button>
+                        </div>
+                    </div>
+
+                    <div class="panel table-panel">
+                        <div class="table-wrap" id="complaintsTableWrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Complaint</th>
+                                        <th>Category</th>
+                                        <th>Priority</th>
+                                        <th>Status</th>
+                                        <th>Reported</th>
+                                        <th>SLA</th>
+                                        <th><span class="sr-only">Open</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="complaintsTable"></tbody>
+                            </table>
+                        </div>
+                        <div id="complaintsEmpty" hidden></div>
+                        <div class="pagination" id="complaintsPagination"></div>
+                    </div>
+                </section>
+
+                <!-- ===== Feedback ===== -->
+                <section class="view" id="view-feedback" hidden>
+                    <div class="view-head">
+                        <div>
+                            <span class="kicker">Closing the loop</span>
+                            <h2>What students are telling us.</h2>
+                        </div>
+                        <span class="view-stamp" id="feedbackStamp">All feedback</span>
+                    </div>
+
+                    <div class="feedback-summary">
+                        <article class="panel feedback-score-card">
+                            <span class="kicker">Satisfaction</span>
+                            <strong id="feedbackAverage">0.0</strong>
+                            <div class="star-display" id="feedbackStars" aria-label="Average rating"></div>
+                            <p id="feedbackCount">0 ratings</p>
+                        </article>
+                        <article class="panel feedback-dist-card">
+                            <div class="panel-head">
+                                <div>
+                                    <h2>Rating distribution</h2>
+                                    <p>Across all feedback</p>
+                                </div>
+                            </div>
+                            <div class="feedback-dist" id="feedbackDistribution"></div>
+                        </article>
+                    </div>
+
+                    <div class="feedback-list" id="feedbackList"></div>
+                    <div class="pagination" id="feedbackPagination"></div>
+                </section>
+            </main>
+        </div>
+
+        <aside class="detail-drawer" id="detailDrawer" aria-label="Complaint detail" aria-hidden="true">
+            <div class="drawer-head">
+                <div>
+                    <span class="kicker">Complaint detail</span>
+                    <h2 id="drawerTitle">Loading…</h2>
+                </div>
+                <button class="icon-btn small" id="closeDrawer" type="button" aria-label="Close detail">
+                    <span data-icon="x" data-icon-size="17"></span>
+                </button>
+            </div>
+            <div class="drawer-body" id="drawerBody"></div>
+        </aside>
+        <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    </div>
+
+    <script src="shared.js" defer></script>
+    <script src="admin.js" defer></script>
+</body>
+</html>

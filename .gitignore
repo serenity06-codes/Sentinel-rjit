@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+env/
+ENV/
+
+# Local configuration and secrets
+.env
+.env.local
+!.env.example
+
+# Runtime data
+backend/*.db
+backend/*.db-wal
+backend/*.db-shm
+backend/*.bak
+*.sqlite
+*.sqlite3
+
+# Logs and coverage
+*.log
+.coverage
+htmlcov/
+coverage.xml
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Build artefacts
+dist/
+build/
+*.egg-info/

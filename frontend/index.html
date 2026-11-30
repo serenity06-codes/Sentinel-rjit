@@ -321,6 +321,17 @@
             </div>
 
             <div class="card track-card reveal delay-1">
+                <div class="track-receipt" id="trackReceipt" hidden>
+                    <span class="track-receipt-label">Latest tracking ID</span>
+                    <code id="trackReceiptId">RJIT-2026-XXXXXXXX</code>
+                    <div class="track-receipt-actions">
+                        <button class="icon-btn small" id="copyReceipt" type="button" aria-label="Copy latest tracking ID">
+                            <span data-icon="copy" data-icon-size="15"></span>
+                        </button>
+                        <button class="btn btn-soft btn-sm" id="trackReceiptBtn" type="button">Track</button>
+                    </div>
+                </div>
+
                 <form class="track-form" id="trackForm">
                     <span class="input-wrap">
                         <span data-icon="search" data-icon-size="18"></span>

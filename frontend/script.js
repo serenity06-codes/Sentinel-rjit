@@ -48,6 +48,8 @@
         other: "help",
     };
 
+    const LAST_TRACKING_KEY = "rjit.sentinel.lastTrackingId";
+
     const state = {
         categories: [],
         selectedCategory: "",
@@ -57,9 +59,11 @@
     };
 
     const dom = {};
+    let successOpenedAt = 0;
 
     onReady(() => {
         cacheDom();
+        restoreLastTracking();
         bindHeader();
         bindMobileMenu();
         bindComplaintForm();
@@ -92,6 +96,10 @@
         dom.trackId = qs("#trackId");
         dom.trackBtn = qs("#trackBtn");
         dom.trackResult = qs("#trackResult");
+        dom.trackReceipt = qs("#trackReceipt");
+        dom.trackReceiptId = qs("#trackReceiptId");
+        dom.copyReceipt = qs("#copyReceipt");
+        dom.trackReceiptBtn = qs("#trackReceiptBtn");
 
         dom.feedbackForm = qs("#feedbackForm");
         dom.ratingStars = qs("#ratingStars");
@@ -302,12 +310,24 @@
         });
 
         dom.successDialog.addEventListener("click", (event) => {
-            if (event.target === dom.successDialog) closeSuccessDialog();
+            if (event.target !== dom.successDialog) return;
+            // Ignore the click that opened the dialog (or a stray mobile ghost
+            // click) so the tracking ID cannot vanish before it is read.
+            if (Date.now() - successOpenedAt < 500) return;
+            const rect = dom.successDialog.getBoundingClientRect();
+            const outside =
+                event.clientX < rect.left ||
+                event.clientX > rect.right ||
+                event.clientY < rect.top ||
+                event.clientY > rect.bottom;
+            if (outside) closeSuccessDialog();
         });
     }
 
     function showSuccess(complaint, remaining) {
-        dom.successTracking.textContent = complaint.tracking_id;
+        const trackingId = complaint.tracking_id;
+        dom.successTracking.textContent = trackingId;
+        rememberTracking(trackingId);
         dom.successMeta.innerHTML = [
             statusBadge(complaint.status),
             priorityBadge(complaint.priority),
@@ -316,9 +336,16 @@
                 ? `<span class="badge tone-info plain">${escapeHtml(String(remaining))} submissions left this month</span>`
                 : "",
         ].join("");
-        if (typeof dom.successDialog.showModal === "function") {
-            dom.successDialog.showModal();
-        } else {
+        successOpenedAt = Date.now();
+        try {
+            if (typeof dom.successDialog.showModal === "function") {
+                dom.successDialog.showModal();
+            } else {
+                dom.successDialog.setAttribute("open", "");
+            }
+        } catch {
+            // Older browsers can reject showModal(); fall back to an inline
+            // dialog that the CSS still renders as a centered overlay.
             dom.successDialog.setAttribute("open", "");
         }
     }
@@ -353,6 +380,54 @@
                 setTimeout(() => dom.feedbackMessage.focus(), 450);
             }
         });
+
+        if (dom.copyReceipt) {
+            dom.copyReceipt.addEventListener("click", async () => {
+                const copied = await copyText(dom.trackReceiptId.textContent);
+                toast(copied ? "Tracking ID copied." : "Could not copy.", copied ? "success" : "warning");
+            });
+        }
+
+        if (dom.trackReceiptBtn) {
+            dom.trackReceiptBtn.addEventListener("click", () => {
+                const trackingId = dom.trackReceiptId.textContent.trim();
+                dom.trackId.value = trackingId;
+                trackComplaint(trackingId);
+            });
+        }
+    }
+
+    function readLastTracking() {
+        try {
+            return localStorage.getItem(LAST_TRACKING_KEY) || "";
+        } catch {
+            return "";
+        }
+    }
+
+    function rememberTracking(trackingId) {
+        const id = String(trackingId || "").trim();
+        if (!id) return;
+        try {
+            localStorage.setItem(LAST_TRACKING_KEY, id);
+        } catch {
+            /* storage can be unavailable in private modes */
+        }
+        renderTrackingReceipt(id);
+    }
+
+    function renderTrackingReceipt(trackingId) {
+        if (!dom.trackReceipt) return;
+        const id = String(trackingId || "").trim();
+        dom.trackReceipt.hidden = !id;
+        if (id) dom.trackReceiptId.textContent = id;
+    }
+
+    function restoreLastTracking() {
+        const last = readLastTracking();
+        if (!last) return;
+        if (!dom.trackId.value) dom.trackId.value = last;
+        renderTrackingReceipt(last);
     }
 
     function extractTracking(value) {
@@ -380,6 +455,7 @@
             </div>`;
         try {
             const payload = await api(`/complaints/${encodeURIComponent(trackingId)}`);
+            rememberTracking(payload.data.tracking_id || trackingId);
             renderTrackResult(payload.data);
         } catch (error) {
             renderTrackError(error.message);

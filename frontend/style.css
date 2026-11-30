@@ -783,6 +783,42 @@ body::before {
     padding: 28px;
 }
 
+.track-receipt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 12px;
+    background: var(--surface-2);
+}
+
+.track-receipt-label {
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.track-receipt code {
+    flex: 1;
+    min-width: 0;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
+}
+
+.track-receipt-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .track-form {
     display: flex;
     align-items: center;
@@ -1262,6 +1298,12 @@ body::before {
 }
 
 .dialog[open] {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    max-height: calc(100vh - 32px);
+    margin: auto;
+    overflow: auto;
     animation: dialog-in 0.26s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1469,6 +1511,19 @@ body::before {
 
     .tracking-copy code {
         font-size: 0.82rem;
+    }
+
+    .track-receipt {
+        align-items: flex-start;
+    }
+
+    .track-receipt code {
+        flex-basis: 100%;
+        order: 3;
+    }
+
+    .track-receipt-actions {
+        margin-left: auto;
     }
 
     .dialog-actions {
